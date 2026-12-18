@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block content %}
+    <div class="split">
+        <div>
+            <h1>Sensor overview</h1>
+        </div>
+        <button class="primary"
+                onclick="document.querySelector('dialog').showModal()">Register device</button>
+    </div>
+    <dialog class="panel">
+        <form class="stack" data-url="/api/devices/">
+            <h2>Register device</h2>
+            <label>
+                Device name<input name="name" required maxlength="64"></label><label>Upper limit (°C)<input type="number"
+                                                                                                            step=".1"
+                                                                                                            name="limit"
+                                                                                                            value="8"
+                                                                                                            required>
+                </label>
+                <p role="alert"></p>
+                <button type="submit" class="primary">Create key</button>
+                <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+            </form>
+        </dialog>
+        {% if d %}
+            <div class="grid"><section><div class="split"><div><h2>{{ d.name }}</h2></div><form><input type="hidden" name="id" value="{{ d.pk }}"><select name="hours" aria-label="Time range" onchange="this.form.submit()"><option value="6" {% if h == 6 %}selected{% endif %}>Last 6 hours</option><option value="24" {% if h == 24 %}selected{% endif %}>Last 24 hours</option><option value="48" {% if h == 48 %}selected{% endif %}>Last 48 hours</option></select></form></div>
+                <div class="metrics">
+                    <div>Latest<strong class="accent">{{ rows.0.value|default_if_none:"—" }}°</strong></div>
+                    <div>Mean<strong>{{ mean|floatformat:1 }}°</strong></div>
+                    <div>Peak<strong>{{ peak|floatformat:1 }}°</strong></div>
+                    <div>Over limit<strong class="warn">{{ alerts }}</strong></div>
+                </div>
+                {% if rows %}
+                    <canvas style="width:100%;
+                                   height:245px"
+                            aria-label="Temperature trace with dashed upper limit"
+                            role="img"></canvas>
+                    <small>{{ total }} samples · Latest 250 plotted · UTC</small>
+                    {{ series|json_script:"samples" }}
+                    <script>
+                        const samples = JSON.parse(document.getElementById("samples").textContent),
+                            limit = Number("{{d.limit}}"),
+                            canvas = document.querySelector("canvas");
+
+                        function draw() {
+                            const w = canvas.clientWidth,
+                                c = canvas.getContext("2d"),
+                                values = samples.map(s => s[1]),
+                                min = Math.floor(Math.min(...values, limit)) - 1,
+                                max = Math.ceil(Math.max(...values, limit)) + 1;
+                            canvas.width = w * 2;
+                            canvas.height = 490;
+                            c.scale(2, 2);
+                            c.font = "12px monospace";
+                            c.fillStyle = "#abc2c7";
+                            const t = samples.map(s => Date.parse(s[0])),
+                                x = i => 36 + (w - 63) * (t[i] - t[0]) / (t.at(-1) - t[0] || 1),
+                                y = v => 206 - 190 * (v - min) / (max - min);
+                            for (let j = 0; j <= 4; j++) {
+                                let v = min + j * (max - min) / 4;
+                                c.fillText(v.toFixed(1), 0, y(v) + 4);
+                                c.fillRect(33, y(v), w - 42, .25)
+                            }
+                            for (let j = 0; j <= (w < 450 ? 2 : 5); j++) {
+                                let i = Math.round((t.length - 1) * j / (w < 450 ? 2 : 5));
+                                c.fillText(samples[i][0].slice(11, 16), x(i) - 17, 231)
+                            }
+                            c.strokeStyle = "#ffad76";
+                            c.setLineDash([5, 5]);
+                            c.beginPath();
+                            c.moveTo(33, y(limit));
+                            c.lineTo(w - 9, y(limit));
+                            c.stroke();
+                            c.setLineDash([]);
+                            c.beginPath();
+                            values.forEach((v, i) => c.lineTo(x(i), y(v)));
+                            c.strokeStyle = "#71e2cb";
+                            c.lineWidth = 2;
+                            c.stroke();
+                            c.lineTo(x(t.length - 1), 206);
+                            c.lineTo(36, 206);
+                            const wash = c.createLinearGradient(0, 0, 0, 206);
+                            wash.addColorStop(0, "#71e2cb55");
+                            wash.addColorStop(1, "#71e2cb00");
+                            c.fillStyle = wash;
+                            c.fill();
+                            values.forEach((v, i) => {
+                                if (v > limit || i === t.length - 1) {
+                                    c.fillStyle = v > limit ? "#ffad76" : "#71e2cb";
+                                    c.beginPath();
+                                    c.arc(x(i), y(v), 3, 0, 7);
+                                    c.fill()
+                                }
+                            })
+                        }
+                        draw();
+                        window.addEventListener("resize", draw)
+                    </script>{% else %}No samples in this range.{% endif %}</section>
+                    <aside class="stack"><section><h2>Devices</h2>{% for device in devices %}<div class="entry split"><a href="?id={{ device.id }}&hours={{ h }}"
+                                                                                                                         {% if device == d %}aria-current="page" style="font-weight:700"{% else %}style="color:inherit;text-decoration:none"{% endif %}>{{ device.name }}</a><small>{{ device.limit }}°</small></div>{% endfor %}</section>
+                        <section>
+                            <h2>Alert threshold</h2>
+                            <form class="inline"
+                                  data-url="/api/devices/{{ d.pk }}/"
+                                  data-method="PATCH">
+                                <label>
+                                    °C
+                                    <input style="display:inline;
+                                                  width:100px"
+                                           type="number"
+                                           step=".1"
+                                           name="limit"
+                                           value="{{ d.limit }}"
+                                           required></label><button>Save limit</button>
+                            </form>
+                            <small>Applies to new readings.</small>
+                        </section>
+                    </aside>
+                    </div>
+                    <section style="margin-top:24px"><h2>Recent readings</h2><table><tr><th>Time · UTC</th><th>Temp.</th><th>Condition</th></tr>{% for r in rows %}<tr><td>{{ r.at|date:"M j · H:i:s" }}</td><td>{{ r.value }} °C</td><td>{% if r.alarm %}<span class="warn">Over limit</span>{% else %}Normal{% endif %}</td></tr>{% endfor %}</table></section>{% else %}<p>Register a device to start collecting temperatures.</p>{% endif %}{% endblock %}
