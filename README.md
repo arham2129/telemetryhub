@@ -1,6 +1,6 @@
 # TelemetryHub
 
-[![Verify](https://github.com/arham2129/telemetryhub-django/actions/workflows/verify.yml/badge.svg)](https://github.com/arham2129/telemetryhub-django/actions/workflows/verify.yml) · [Mobile view](docs/mobile.png) · [OpenAPI](docs/openapi.yml) · [Tests](core/test_api.py)
+[![Verify](https://github.com/arham2129/telemetryhub/actions/workflows/verify.yml/badge.svg)](https://github.com/arham2129/telemetryhub/actions/workflows/verify.yml) · [Mobile view](docs/mobile.png) · [OpenAPI](docs/openapi.yml) · [Tests](core/test_api.py)
 
 Monitor cold storage in real time with Django Channels. Monthly PostgreSQL partitions keep temperature history searchable and make retention predictable.
 
