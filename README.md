@@ -4,6 +4,8 @@
 
 Monitor cold storage in real time with Django Channels. Monthly PostgreSQL partitions keep temperature history searchable and make retention predictable.
 
+[Watch the 18-second dashboard walkthrough](docs/tour.mp4) · Captioned MP4 using project screenshots
+
 ![TelemetryHub dashboard with fictional demo data](docs/desktop.png)
 
 ## Run the demo
